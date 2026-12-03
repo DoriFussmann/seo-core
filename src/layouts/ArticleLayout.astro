@@ -10,9 +10,10 @@
  *     must render exactly one <h1> with `article.data.h1` (the audit enforces it).
  *   - "toc":    replaces the table of contents.
  *   - "footer": replaces FAQ, related links, sources and author bio.
- * The share menu sits between the body and the footer and is not a slot, so
- * every article of every site has it. `share` sets its networks and label;
- * `share={false}` removes it (then set the audit's `shareMenu` to "off").
+ * The share menu sits between the header and the body, and again between the
+ * body and the footer. Neither is a slot, so every article of every site has
+ * them. `share` sets the position, networks and label; `share={false}` removes
+ * it (then set the audit's `shareMenu` to "off").
  * Pass `defaultStyles={false}` when the site styles the article column itself.
  */
 import { getImage, Image } from "astro:assets";
@@ -69,8 +70,9 @@ interface Props {
   /** seo-core's column width and padding. Default true. */
   defaultStyles?: boolean;
   /**
-   * Share menu after the article body: networks (in order) and button label.
-   * Default: on, with DEFAULT_SHARE_NETWORKS. `false` removes it.
+   * Share menu: position ("top", "bottom" or "both"), networks (in order) and
+   * button label. Default: on, top and bottom, with DEFAULT_SHARE_NETWORKS.
+   * `false` removes it.
    */
   share?: ShareOptions | false;
 }
@@ -92,6 +94,10 @@ const {
   defaultStyles = true,
   share = {},
 } = Astro.props;
+
+const { position: sharePosition = "both", ...shareMenu } = share === false ? {} : share;
+const shareTop = share !== false && sharePosition !== "bottom";
+const shareBottom = share !== false && sharePosition !== "top";
 
 const data = article.data;
 const slug = article.id;
@@ -237,13 +243,14 @@ const jsonLd = { "@context": "https://schema.org", "@graph": graph };
         </p>
       </header>
     </slot>
+    {shareTop && <ShareMenu url={pageUrl} title={data.title} placement="top" {...shareMenu} />}
     <slot name="toc">
       <TableOfContents headings={headings} />
     </slot>
     <div class={bodyClass} data-article-body>
       <ArticleBody title={data.title} h1={heading}><Content /></ArticleBody>
     </div>
-    {share !== false && <ShareMenu url={pageUrl} title={data.title} {...share} />}
+    {shareBottom && <ShareMenu url={pageUrl} title={data.title} placement="bottom" {...shareMenu} />}
     <slot name="footer">
       <FaqBlock faqs={data.faqs} />
       <RelatedLinks links={data.internalLinks} articlesBase={articlesBase} />
