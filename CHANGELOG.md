@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.11.1 — 2026-12-03
+
+Use this instead of 1.10.0 and 1.11.0 on every site.
+
+### Fixed
+- **Share menu styling on sites with their own resets and link styles.** The
+  menu's defaults had zero specificity, so on Album Amicorum (Tailwind 3,
+  where the reset is not in a cascade layer, and every link is styled by a long
+  `:not()` chain) the icon stacked above the label, "Copy link" lost its
+  padding and the network names were underlined in the accent colour. Every
+  rule now carries two classes, and the menu items' colour and underline are
+  `!important`. heyrupert.com and No Black Swan look the same as before.
+  To restyle: the `--share-*` variables, or a rule at least as specific as
+  `.seo-share .seo-share__button`, loaded after seo-core's.
+
+### Checked
+- Built against all four sites: heyrupert.com (48 articles), No Black Swan
+  (22), Album Amicorum (22) and The Homeschool Barn (no articles yet). All
+  build and pass the audit; every article has both menus.
+
 ## 1.11.0 — 2026-12-03
 
 Sites adopt it with the version bump alone. Built against heyrupert.com and
