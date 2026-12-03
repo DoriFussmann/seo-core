@@ -10,6 +10,9 @@
  *     must render exactly one <h1> with `article.data.h1` (the audit enforces it).
  *   - "toc":    replaces the table of contents.
  *   - "footer": replaces FAQ, related links, sources and author bio.
+ * The share menu sits between the body and the footer and is not a slot, so
+ * every article of every site has it. `share` sets its networks and label;
+ * `share={false}` removes it (then set the audit's `shareMenu` to "off").
  * Pass `defaultStyles={false}` when the site styles the article column itself.
  */
 import { getImage, Image } from "astro:assets";
@@ -21,6 +24,8 @@ import RelatedLinks from "../components/RelatedLinks.astro";
 import Sources from "../components/Sources.astro";
 import AuthorBio from "../components/AuthorBio.astro";
 import ArticleBody from "../components/ArticleBody.astro";
+import ShareMenu from "../components/ShareMenu.astro";
+import type { ShareOptions } from "../lib/share";
 import { DEFAULT_TIME_ZONE, zonedDateTime } from "../lib/datetime";
 import { formatDate } from "../lib/formatDate";
 import { uniqueTopics } from "../lib/topics";
@@ -63,6 +68,11 @@ interface Props {
   bodyClass?: string;
   /** seo-core's column width and padding. Default true. */
   defaultStyles?: boolean;
+  /**
+   * Share menu after the article body: networks (in order) and button label.
+   * Default: on, with DEFAULT_SHARE_NETWORKS. `false` removes it.
+   */
+  share?: ShareOptions | false;
 }
 
 const {
@@ -80,6 +90,7 @@ const {
   articleClass = "article-column",
   bodyClass = "prose-article",
   defaultStyles = true,
+  share = {},
 } = Astro.props;
 
 const data = article.data;
@@ -232,6 +243,7 @@ const jsonLd = { "@context": "https://schema.org", "@graph": graph };
     <div class={bodyClass} data-article-body>
       <ArticleBody title={data.title} h1={heading}><Content /></ArticleBody>
     </div>
+    {share !== false && <ShareMenu url={pageUrl} title={data.title} {...share} />}
     <slot name="footer">
       <FaqBlock faqs={data.faqs} />
       <RelatedLinks links={data.internalLinks} articlesBase={articlesBase} />

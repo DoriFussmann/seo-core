@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.10.0 — 2026-12-03
+
+Sites adopt it with the version bump alone (TNV "Core Version"): every article,
+old and new, gets a share menu on the next build. Built against heyrupert.com
+(48 articles) and No Black Swan (22): both build and pass the audit unchanged.
+
+### Added
+- **Share menu on every article.** `ArticleLayout` renders a "Share" button
+  after the article body, before the footer. It is not a slot, so a site that
+  replaces the header, table of contents or footer still has it. The menu:
+  LinkedIn, X, Facebook, WhatsApp, Email, Copy link. Each network is a plain
+  link to that network's own share window with the article's canonical URL
+  (and title where the network takes one), so it works without JavaScript.
+  On phones and tablets the button opens the system share sheet instead, which
+  lists the installed apps; that is the only route to Instagram, which has no
+  web share link. If the sheet fails, the menu opens.
+- **`share` prop on `ArticleLayout`** (`ShareOptions | false`):
+  ```astro
+  <ArticleLayout share={{ networks: ["linkedin", "x", "copy"], label: "Share" }} ... />
+  ```
+  Omitted: on, with `DEFAULT_SHARE_NETWORKS`. `share={false}` removes the menu.
+- **Styling.** The defaults inherit the page's font and colours and have zero
+  specificity, so any site rule on `.seo-share`, `.seo-share__button`,
+  `.seo-share__menu` or `.seo-share__item` wins. `--share-border`,
+  `--share-radius`, `--share-menu-bg`, `--share-menu-color` and `--share-gap`
+  adjust the rest.
+- **Audit: `shareMenu`** (default "error"). An article page without the share
+  menu, with an empty one, or whose links do not carry the page's canonical
+  URL. Every article rendered by 1.10.0 has the menu, so nothing starts
+  failing; a site that passes `share={false}` sets `shareMenu: "off"`.
+- **Audit: `linkPreviewTags`** (default "error"). An article page missing
+  `og:title`, `og:description`, `og:image`, `og:url` or `twitter:card`; an
+  `og:url` that is not the canonical; an `og:image` that is not in dist or is
+  WebP, AVIF or SVG. These are what LinkedIn, Facebook, X and WhatsApp build
+  the shared link's card from. Both sites pass today.
+- Component export `seo-core/components/ShareMenu.astro`, for use on pages
+  other than articles.
+- Exports: `shareLinks`, `shareHref`, `DEFAULT_SHARE_NETWORKS`,
+  `SHARE_NETWORK_LABELS`, `shareMenuProblems`, `linkPreviewProblems`,
+  `LINK_PREVIEW_TAGS`; types `ShareOptions`, `ShareNetwork`, `ShareLink`.
+
+### Changed
+- Audit `externalLinks` no longer counts links inside the share menu, so the
+  menu cannot make an article with too few sources pass.
+
+### Not covered
+- How each network renders the card: they fetch and cache the page
+  themselves. LinkedIn's Post Inspector and Facebook's Sharing Debugger show
+  and refresh what they hold.
+- Share counts and click tracking.
+
 ## 1.9.0 — 2026-11-11
 
 ### Added

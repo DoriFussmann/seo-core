@@ -1,6 +1,6 @@
 {
   "name": "seo-core",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p .",
@@ -24,6 +24,7 @@
     "./components/Breadcrumbs.astro": "./src/components/Breadcrumbs.astro",
     "./components/FaqBlock.astro": "./src/components/FaqBlock.astro",
     "./components/RelatedLinks.astro": "./src/components/RelatedLinks.astro",
+    "./components/ShareMenu.astro": "./src/components/ShareMenu.astro",
     "./components/Sources.astro": "./src/components/Sources.astro",
     "./components/TableOfContents.astro": "./src/components/TableOfContents.astro"
   },
