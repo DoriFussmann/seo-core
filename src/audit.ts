@@ -135,6 +135,20 @@ export interface AuditConfig {
    * crawler on purpose sets this to "warn" or "off". Default "error".
    */
   aiCrawlerAccess?: AuditLevel;
+  /**
+   * Article page without the share menu ArticleLayout renders after the body,
+   * or whose share links do not point at the page's canonical URL. A site that
+   * passes `share={false}` to ArticleLayout sets this to "off". Default "error".
+   */
+  shareMenu?: AuditLevel;
+  /**
+   * Article page missing a tag the networks build the shared link's preview
+   * card from (og:title, og:description, og:image, og:url, twitter:card), with
+   * an og:url that is not the canonical, or an og:image that is not in dist or
+   * is WebP, AVIF or SVG (LinkedIn and others do not preview those).
+   * Default "error".
+   */
+  linkPreviewTags?: AuditLevel;
   /** Site root holding vercel.json / middleware.js. Default: the parent of distDir. */
   siteRoot?: string;
 }
@@ -216,6 +230,69 @@ export function promptCoverageProblems(html: string, prompts: ArticlePrompt[], m
       problems.push(`prompt "${prompt}": section "${heading}" does not open with a paragraph answering it`);
     } else if (wordCount(first) > maxWords) {
       problems.push(`prompt "${prompt}": section "${heading}" opens with ${wordCount(first)} words (want a direct answer of at most ${maxWords})`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * Problems with the share menu of a built article page: absent, empty, or
+ * sharing a URL other than the page's canonical. Empty when it is in order.
+ */
+export function shareMenuProblems(html: string, canonical: string): string[] {
+  const $ = cheerio.load(html);
+  const menu = $("[data-share]").first();
+  if (!menu.length) {
+    return ["no share menu — render articles through seo-core's ArticleLayout (or set shareMenu: \"off\" if share is off on purpose)"];
+  }
+  const problems: string[] = [];
+  const items = menu.find("[data-share-network]");
+  if (!items.length) problems.push("share menu has no networks");
+  const shared = menu.attr("data-share-url") || "";
+  if (shared !== canonical) problems.push(`share menu shares "${shared}", not the canonical ${canonical}`);
+  const encoded = encodeURIComponent(canonical);
+  items.each((_, el) => {
+    if (el.tagName !== "a") return;
+    const href = $(el).attr("href") || "";
+    if (!href.includes(encoded)) {
+      problems.push(`share link "${$(el).attr("data-share-network")}" does not carry the canonical URL`);
+    }
+  });
+  return problems;
+}
+
+/** Tags every network needs to build the preview card of a shared link. */
+export const LINK_PREVIEW_TAGS: readonly string[] = ["og:title", "og:description", "og:image", "og:url", "twitter:card"];
+
+/**
+ * Problems with the link-preview tags of a built page. `fileExists` answers
+ * whether a same-origin path is in dist; without it the image file is not checked.
+ */
+export function linkPreviewProblems(
+  html: string,
+  canonical: string,
+  fileExists?: (pathname: string) => boolean,
+): string[] {
+  const $ = cheerio.load(html);
+  const tag = (name: string) =>
+    ($(`meta[property="${name}"]`).attr("content") ?? $(`meta[name="${name}"]`).attr("content") ?? "").trim();
+  const problems: string[] = [];
+  const missing = LINK_PREVIEW_TAGS.filter((name) => !tag(name));
+  if (missing.length) problems.push(`missing link-preview tag(s): ${missing.join(", ")}`);
+  const ogUrl = tag("og:url");
+  if (ogUrl && canonical && ogUrl !== canonical) problems.push(`og:url ${ogUrl} is not the canonical ${canonical}`);
+  const image = tag("og:image");
+  if (image) {
+    try {
+      const url = new URL(image);
+      if (/\.(webp|avif|svg)$/i.test(url.pathname)) {
+        problems.push(`og:image is ${url.pathname.split(".").pop()!.toUpperCase()} — use JPEG or PNG, several networks do not preview it`);
+      }
+      if (fileExists && canonical && url.origin === new URL(canonical).origin && !fileExists(url.pathname)) {
+        problems.push(`og:image ${url.pathname} is not in dist`);
+      }
+    } catch {
+      // Relative or malformed: "og:image is not absolute" already reports it.
     }
   }
   return problems;
@@ -369,6 +446,8 @@ export function runAudit(config: AuditConfig): string[] {
   const answerFirstMaxWords = config.answerFirstMaxWords ?? 60;
   const trailingSlashRedirect = config.trailingSlashRedirect ?? "warn";
   const aiCrawlerAccess = config.aiCrawlerAccess ?? "error";
+  const shareMenu = config.shareMenu ?? "error";
+  const linkPreviewTags = config.linkPreviewTags ?? "error";
   const siteRoot = config.siteRoot ?? join(distDir, "..");
   const activated = siteUrl !== "https://example.com";
   const errors: string[] = [];
@@ -665,9 +744,21 @@ export function runAudit(config: AuditConfig): string[] {
         if (pricingTables !== "off" && !hasTable && PRICING_HEADING.test(heading)) {
           report(pricingTables, `${rel}: pricing article has no <table> — add a fee or price table with ranges and sources near the top`);
         }
+        if (shareMenu !== "off") {
+          for (const problem of shareMenuProblems(html, canonical)) report(shareMenu, `${rel}: ${problem}`);
+        }
+        if (linkPreviewTags !== "off") {
+          const inDist = (pathname: string) => {
+            const file = join(distDir, decodeURIComponent(pathname));
+            return existsSync(file) && statSync(file).isFile();
+          };
+          for (const problem of linkPreviewProblems(html, canonical, inDist)) report(linkPreviewTags, `${rel}: ${problem}`);
+        }
         if (externalLinks !== "off") {
           const external = new Set<string>();
           scope.find("a[href]").each((_, el) => {
+            // The share menu links to the networks; those are not sources.
+            if ($(el).closest("[data-share]").length) return;
             const href = $(el).attr("href") || "";
             if (!/^https?:\/\//i.test(href)) return;
             try {

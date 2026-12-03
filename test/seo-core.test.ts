@@ -42,6 +42,9 @@ import {
 
 const SITE = "https://site.test";
 
+/** The fixtures below are bare pages for other rules; share.test.ts covers these two. */
+const BARE = { shareMenu: "off", linkPreviewTags: "off" } as const;
+
 /** Minimal valid PNG of the given size (one grey pixel row repeated). */
 function png(width: number, height: number): Buffer {
   const crcTable = Array.from({ length: 256 }, (_, n) => {
@@ -214,7 +217,7 @@ test("audit reports a robots.txt that blocks AI crawlers", () => {
     const run = (level: string, aiCrawlers: Record<string, "allow" | "deny">) => {
       writeFileSync(join(dist, "robots.txt"), generateRobotsTxt({ siteUrl: SITE, aiCrawlers }));
       return captureWarnings(() =>
-        runAudit({ siteUrl: SITE, siteName: "S", articlesBase: "articles", distDir: dist, organizationLogo: "off", aiCrawlerAccess: level as "warn" }),
+        runAudit({ ...BARE, siteUrl: SITE, siteName: "S", articlesBase: "articles", distDir: dist, organizationLogo: "off", aiCrawlerAccess: level as "warn" }),
       ).join("\n");
     };
     const denied = { ...DEFAULT_AI_CRAWLERS, ClaudeBot: "deny" as const };
@@ -279,7 +282,7 @@ test("audit warns on SVG logo, empty sameAs, few external links and unlinked att
     writeFileSync(join(dist, "sitemap.xml"), renderSitemapXml([]));
     writeFileSync(join(dist, "robots.txt"), generateRobotsTxt({ siteUrl: SITE }));
     const warnings = captureWarnings(() =>
-      runAudit({
+      runAudit({ ...BARE,
         siteUrl: SITE,
         siteName: "S",
         articlesBase: "articles",
@@ -310,7 +313,7 @@ test("audit accepts a raster logo of at least 112px and rejects a short one", ()
     writeFileSync(join(dist, "sitemap.xml"), renderSitemapXml([]));
     writeFileSync(join(dist, "robots.txt"), generateRobotsTxt({ siteUrl: SITE }));
     const warnings = captureWarnings(() =>
-      runAudit({ siteUrl: SITE, siteName: "S", articlesBase: "articles", distDir: dist, organizationLogo: "warn" }),
+      runAudit({ ...BARE, siteUrl: SITE, siteName: "S", articlesBase: "articles", distDir: dist, organizationLogo: "warn" }),
     ).join("\n");
     assert.match(warnings, /short\.png is 384×102px/);
     assert.doesNotMatch(warnings, /ok\.png/);
@@ -331,7 +334,7 @@ test("audit checks frontmatter slug against the filename", () => {
     writeFileSync(join(dist, "sitemap.xml"), renderSitemapXml([]));
     writeFileSync(join(dist, "robots.txt"), generateRobotsTxt({ siteUrl: SITE }));
     const warnings = captureWarnings(() =>
-      runAudit({ siteUrl: SITE, siteName: "S", articlesBase: "articles", distDir: dist, articlesDir, slugMatchesFilename: "warn" }),
+      runAudit({ ...BARE, siteUrl: SITE, siteName: "S", articlesBase: "articles", distDir: dist, articlesDir, slugMatchesFilename: "warn" }),
     ).join("\n");
     assert.match(warnings, /wrong\.md: frontmatter slug "other" does not match the filename/);
     assert.doesNotMatch(warnings, /right\.md/);
@@ -508,7 +511,7 @@ function auditWarnings(dist: string, extra: Record<string, unknown> = {}): strin
   writeFileSync(join(dist, "sitemap.xml"), renderSitemapXml([]));
   writeFileSync(join(dist, "robots.txt"), generateRobotsTxt({ siteUrl: SITE }));
   return captureWarnings(() =>
-    runAudit({ siteUrl: SITE, siteName: "S", articlesBase: "articles", distDir: dist, organizationLogo: "off", ...extra }),
+    runAudit({ ...BARE, siteUrl: SITE, siteName: "S", articlesBase: "articles", distDir: dist, organizationLogo: "off", ...extra }),
   ).join("\n");
 }
 
@@ -572,7 +575,7 @@ test("audit flags placeholder text only after activation", () => {
       writeFileSync(join(templateDist, "sitemap.xml"), renderSitemapXml([]));
       writeFileSync(join(templateDist, "robots.txt"), generateRobotsTxt({ siteUrl: TEMPLATE }));
       template = captureWarnings(() =>
-        runAudit({ siteUrl: TEMPLATE, siteName: "S", articlesBase: "articles", distDir: templateDist, organizationLogo: "off" }),
+        runAudit({ ...BARE, siteUrl: TEMPLATE, siteName: "S", articlesBase: "articles", distDir: templateDist, organizationLogo: "off" }),
       ).join("\n");
     } finally {
       rmSync(templateDist, { recursive: true, force: true });

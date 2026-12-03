@@ -8,6 +8,8 @@ export type { Heading } from "./lib/headings";
 export { abs } from "./lib/url";
 export { DEFAULT_ROBOTS } from "./lib/robots-meta";
 export { uniqueTopics } from "./lib/topics";
+export { shareHref, shareLinks, DEFAULT_SHARE_NETWORKS, SHARE_NETWORK_LABELS } from "./lib/share";
+export type { ShareLink, ShareNetwork, ShareOptions } from "./lib/share";
 export { clipToSentence } from "./lib/clip";
 export {
   orgNode,
@@ -39,6 +41,9 @@ export {
   PRICING_HEADING,
   frontmatterPrompts,
   promptCoverageProblems,
+  shareMenuProblems,
+  linkPreviewProblems,
+  LINK_PREVIEW_TAGS,
 } from "./audit";
 export { LENGTH_RULES, LEGAL_PAGE_PATHS, describeLengthRule, fitsLengthRule } from "./lib/length-rules";
 export type { LengthRule } from "./lib/length-rules";
