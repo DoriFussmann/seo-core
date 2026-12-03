@@ -9,10 +9,11 @@
  * system share sheet (the only route to apps without a web share URL, such as
  * Instagram).
  *
- * Styling: the defaults below have zero specificity, so any site rule on
- * `.seo-share`, `.seo-share__button`, `.seo-share__menu` or `.seo-share__item`
- * wins. Colours inherit from the page; `--share-border`, `--share-radius`,
- * `--share-menu-bg`, `--share-menu-color` and `--share-gap` adjust the rest.
+ * Styling: the button inherits the page's font and colour. The defaults below
+ * hold against a site's resets and article link styles, so the menu looks the
+ * same on every site. To restyle, set `--share-border`, `--share-radius`,
+ * `--share-menu-bg`, `--share-menu-color` or `--share-gap`, or write a rule at
+ * least as specific as `.seo-share .seo-share__button`, loaded after this.
  */
 import { shareLinks, type ShareOptions } from "../lib/share";
 
@@ -67,26 +68,31 @@ const links = shareLinks(url, title, networks);
 )}
 
 <style is:global>
-  :where(.seo-share) {
+  /* Two classes on every rule: enough to beat a site's resets (button, svg,
+     summary) and its article link styles (".article a"), which a single class
+     or :where() does not. */
+  .seo-share {
     position: relative;
     display: flex;
     align-items: center;
     gap: 0.75rem;
   }
-  :where(.seo-share--bottom) {
+  .seo-share.seo-share--bottom {
     margin-top: var(--share-gap, 2.5rem);
   }
-  :where(.seo-share--top) {
+  .seo-share.seo-share--top {
     margin-bottom: var(--share-gap, 2.5rem);
   }
-  :where(.seo-share__details) {
+  .seo-share .seo-share__details {
     position: relative;
   }
-  :where(.seo-share__button) {
+  .seo-share .seo-share__button {
     display: inline-flex;
+    flex-direction: row;
     align-items: center;
     gap: 0.5rem;
     min-height: 44px;
+    margin: 0;
     padding: 0 1rem;
     border: 1px solid var(--share-border, color-mix(in srgb, currentColor 22%, transparent));
     border-radius: var(--share-radius, 8px);
@@ -94,18 +100,30 @@ const links = shareLinks(url, title, networks);
     color: inherit;
     font: inherit;
     font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
     cursor: pointer;
     list-style: none;
     user-select: none;
   }
-  :where(.seo-share__button)::-webkit-details-marker {
+  .seo-share .seo-share__button::-webkit-details-marker {
     display: none;
   }
-  :where(.seo-share__button):hover,
-  :where(.seo-share__details[open]) > :where(.seo-share__button) {
+  .seo-share .seo-share__button::marker {
+    content: "";
+  }
+  .seo-share .seo-share__icon {
+    display: inline-block;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+  .seo-share .seo-share__button:hover,
+  .seo-share .seo-share__details[open] > .seo-share__button {
     border-color: currentColor;
   }
-  :where(.seo-share__menu) {
+  .seo-share .seo-share__menu {
     position: absolute;
     left: 0;
     top: calc(100% + 0.5rem);
@@ -121,7 +139,7 @@ const links = shareLinks(url, title, networks);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
   }
   /* Covers the gap under the button, so the pointer never leaves the menu on the way down. */
-  :where(.seo-share__menu)::before {
+  .seo-share .seo-share__menu::before {
     content: "";
     position: absolute;
     left: 0;
@@ -129,33 +147,43 @@ const links = shareLinks(url, title, networks);
     top: -0.6rem;
     height: 0.6rem;
   }
-  :where(.seo-share__menu) > :where(li) {
+  .seo-share .seo-share__menu > li {
     margin: 0;
     padding: 0;
+    list-style: none;
   }
-  :where(.seo-share__item) {
+  .seo-share .seo-share__menu > li::before,
+  .seo-share .seo-share__menu > li::marker {
+    content: none;
+  }
+  .seo-share .seo-share__item {
     display: flex;
     align-items: center;
+    box-sizing: border-box;
     width: 100%;
     min-height: 44px;
+    margin: 0;
     padding: 0 0.75rem;
     border: 0;
     border-radius: calc(var(--share-radius, 8px) - 2px);
     background: transparent;
-    color: inherit;
+    /* !important: some sites style every link with a long :not() chain that no
+       selector here can outrank. The colour follows --share-menu-color. */
+    color: inherit !important;
     font: inherit;
+    line-height: 1.2;
     text-align: left;
-    text-decoration: none;
+    text-decoration: none !important;
     cursor: pointer;
   }
-  :where(.seo-share__item[hidden]) {
+  .seo-share .seo-share__item[hidden] {
     display: none;
   }
-  :where(.seo-share__item):hover,
-  :where(.seo-share__item):focus-visible {
+  .seo-share .seo-share__item:hover,
+  .seo-share .seo-share__item:focus-visible {
     background: color-mix(in srgb, currentColor 8%, transparent);
   }
-  :where(.seo-share__status) {
+  .seo-share .seo-share__status {
     font-size: 0.875rem;
     opacity: 0.75;
   }
