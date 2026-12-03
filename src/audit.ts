@@ -136,11 +136,17 @@ export interface AuditConfig {
    */
   aiCrawlerAccess?: AuditLevel;
   /**
-   * Article page without the share menu ArticleLayout renders after the body,
-   * or whose share links do not point at the page's canonical URL. A site that
-   * passes `share={false}` to ArticleLayout sets this to "off". Default "error".
+   * Article page with fewer share menus than `shareMenus`, or whose share
+   * links do not point at the page's canonical URL. A site that passes
+   * `share={false}` to ArticleLayout sets this to "off". Default "error".
    */
   shareMenu?: AuditLevel;
+  /**
+   * Share menus every article page must have. Default 2: ArticleLayout renders
+   * one above the body and one below it. A site that sets the share position
+   * to "top" or "bottom" sets this to 1.
+   */
+  shareMenus?: number;
   /**
    * Article page missing a tag the networks build the shared link's preview
    * card from (og:title, og:description, og:image, og:url, twitter:card), with
@@ -236,27 +242,35 @@ export function promptCoverageProblems(html: string, prompts: ArticlePrompt[], m
 }
 
 /**
- * Problems with the share menu of a built article page: absent, empty, or
- * sharing a URL other than the page's canonical. Empty when it is in order.
+ * Problems with the share menus of a built article page: fewer than
+ * `minMenus`, an empty one, or one sharing a URL other than the page's
+ * canonical. Empty when they are in order.
  */
-export function shareMenuProblems(html: string, canonical: string): string[] {
+export function shareMenuProblems(html: string, canonical: string, minMenus = 1): string[] {
   const $ = cheerio.load(html);
-  const menu = $("[data-share]").first();
-  if (!menu.length) {
+  const menus = $("[data-share]");
+  if (!menus.length) {
     return ["no share menu — render articles through seo-core's ArticleLayout (or set shareMenu: \"off\" if share is off on purpose)"];
   }
   const problems: string[] = [];
-  const items = menu.find("[data-share-network]");
-  if (!items.length) problems.push("share menu has no networks");
-  const shared = menu.attr("data-share-url") || "";
-  if (shared !== canonical) problems.push(`share menu shares "${shared}", not the canonical ${canonical}`);
+  if (menus.length < minMenus) {
+    problems.push(`${menus.length} share menu(s), want ${minMenus} — ArticleLayout's share position defaults to "both"; set shareMenus to match if this site shows fewer on purpose`);
+  }
   const encoded = encodeURIComponent(canonical);
-  items.each((_, el) => {
-    if (el.tagName !== "a") return;
-    const href = $(el).attr("href") || "";
-    if (!href.includes(encoded)) {
-      problems.push(`share link "${$(el).attr("data-share-network")}" does not carry the canonical URL`);
-    }
+  menus.each((_, menuEl) => {
+    const menu = $(menuEl);
+    const where = menu.attr("data-share") ? `${menu.attr("data-share")} share menu` : "share menu";
+    const items = menu.find("[data-share-network]");
+    if (!items.length) problems.push(`${where} has no networks`);
+    const shared = menu.attr("data-share-url") || "";
+    if (shared !== canonical) problems.push(`${where} shares "${shared}", not the canonical ${canonical}`);
+    items.each((_, el) => {
+      if (el.tagName !== "a") return;
+      const href = $(el).attr("href") || "";
+      if (!href.includes(encoded)) {
+        problems.push(`${where}: link "${$(el).attr("data-share-network")}" does not carry the canonical URL`);
+      }
+    });
   });
   return problems;
 }
@@ -447,6 +461,7 @@ export function runAudit(config: AuditConfig): string[] {
   const trailingSlashRedirect = config.trailingSlashRedirect ?? "warn";
   const aiCrawlerAccess = config.aiCrawlerAccess ?? "error";
   const shareMenu = config.shareMenu ?? "error";
+  const shareMenus = config.shareMenus ?? 2;
   const linkPreviewTags = config.linkPreviewTags ?? "error";
   const siteRoot = config.siteRoot ?? join(distDir, "..");
   const activated = siteUrl !== "https://example.com";
@@ -745,7 +760,7 @@ export function runAudit(config: AuditConfig): string[] {
           report(pricingTables, `${rel}: pricing article has no <table> — add a fee or price table with ranges and sources near the top`);
         }
         if (shareMenu !== "off") {
-          for (const problem of shareMenuProblems(html, canonical)) report(shareMenu, `${rel}: ${problem}`);
+          for (const problem of shareMenuProblems(html, canonical, shareMenus)) report(shareMenu, `${rel}: ${problem}`);
         }
         if (linkPreviewTags !== "off") {
           const inDist = (pathname: string) => {

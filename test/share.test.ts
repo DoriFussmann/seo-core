@@ -45,7 +45,7 @@ test("shareLinks: default list and order; a site's list is kept in order, unknow
   assert.deepEqual(shareLinks(URL_, TITLE, []), []);
 });
 
-function menu(url = URL_, links = shareLinks(url, TITLE)) {
+function menu(url = URL_, links = shareLinks(url, TITLE), placement = "bottom") {
   const items = links
     .map((l) =>
       l.network === "copy"
@@ -53,7 +53,7 @@ function menu(url = URL_, links = shareLinks(url, TITLE)) {
         : `<li><a data-share-network="${l.network}" href="${l.href.replace(/&/g, "&amp;")}">${l.label}</a></li>`,
     )
     .join("");
-  return `<div data-share data-share-url="${url}"><details><summary>Share</summary><ul>${items}</ul></details></div>`;
+  return `<div data-share="${placement}" data-share-url="${url}"><details><summary>Share</summary><ul>${items}</ul></details></div>`;
 }
 
 test("shareMenuProblems: passes on the menu ArticleLayout renders; reports a missing, empty or mis-pointed one", () => {
@@ -62,8 +62,19 @@ test("shareMenuProblems: passes on the menu ArticleLayout renders; reports a mis
   assert.match(shareMenuProblems(`<article>${menu(URL_, [])}</article>`, URL_).join("\n"), /no networks/);
   const wrong = shareMenuProblems(`<article>${menu(`${SITE}/articles/b/`)}</article>`, URL_).join("\n");
   assert.match(wrong, /not the canonical/);
-  assert.match(wrong, /share link "linkedin" does not carry the canonical URL/);
-  assert.match(wrong, /share link "email"/);
+  assert.match(wrong, /bottom share menu: link "linkedin" does not carry the canonical URL/);
+  assert.match(wrong, /link "email"/);
+});
+
+test("shareMenuProblems: counts the menus and checks each one", () => {
+  const top = menu(URL_, undefined, "top");
+  assert.deepEqual(shareMenuProblems(`<article>${top}<p>Body</p>${menu()}</article>`, URL_, 2), []);
+  assert.match(shareMenuProblems(`<article>${menu()}</article>`, URL_, 2).join("\n"), /1 share menu\(s\), want 2/);
+  assert.deepEqual(shareMenuProblems(`<article>${menu()}</article>`, URL_, 1), []);
+  const topWrong = menu(`${SITE}/articles/b/`, undefined, "top");
+  const problems = shareMenuProblems(`<article>${topWrong}${menu()}</article>`, URL_, 2).join("\n");
+  assert.match(problems, /top share menu shares/);
+  assert.doesNotMatch(problems, /bottom share menu/);
 });
 
 function previewHead(overrides: Record<string, string | null> = {}) {
@@ -150,9 +161,14 @@ function auditOnce(html: string, extra: Record<string, unknown> = {}) {
 }
 
 test("audit: an article with the share menu and preview tags passes; without them the build fails", () => {
-  const ok = auditOnce(articlePage(menu()));
+  const ok = auditOnce(articlePage(menu(URL_, undefined, "top") + menu()));
   assert.equal(ok.exited, false, ok.errors);
   assert.doesNotMatch(ok.warnings, /share|link-preview|og:/);
+
+  const onlyBottom = auditOnce(articlePage(menu()));
+  assert.equal(onlyBottom.exited, true);
+  assert.match(onlyBottom.errors, /1 share menu\(s\), want 2/);
+  assert.equal(auditOnce(articlePage(menu()), { shareMenus: 1 }).exited, false);
 
   const bare = auditOnce(articlePage("", ""));
   assert.equal(bare.exited, true);

@@ -20,8 +20,13 @@ export const SHARE_NETWORK_LABELS: Record<ShareNetwork, string> = {
   copy: "Copy link",
 };
 
+/** Where ArticleLayout puts the share menu: above the body, below it, or both. */
+export type SharePosition = "top" | "bottom" | "both";
+
 /** ArticleLayout's `share` prop. `false` there removes the share menu from the page. */
 export interface ShareOptions {
+  /** Default "both": one menu between the header and the body, one after the body. */
+  position?: SharePosition;
   /** Networks in the menu, in order. Default DEFAULT_SHARE_NETWORKS. */
   networks?: readonly ShareNetwork[];
   /** Text on the button. Default "Share". */

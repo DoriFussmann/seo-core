@@ -9,7 +9,7 @@ export { abs } from "./lib/url";
 export { DEFAULT_ROBOTS } from "./lib/robots-meta";
 export { uniqueTopics } from "./lib/topics";
 export { shareHref, shareLinks, DEFAULT_SHARE_NETWORKS, SHARE_NETWORK_LABELS } from "./lib/share";
-export type { ShareLink, ShareNetwork, ShareOptions } from "./lib/share";
+export type { ShareLink, ShareNetwork, ShareOptions, SharePosition } from "./lib/share";
 export { clipToSentence } from "./lib/clip";
 export {
   orgNode,

@@ -4,30 +4,33 @@
  * article body on every article; the audit (`shareMenu`) checks it is there.
  *
  * Works without JavaScript: the menu is a <details> and each network is a
- * plain link to that network's share window. Script adds "Copy link", closing
- * on Escape / outside click, and on phones the system share sheet (the only
- * route to apps without a web share URL, such as Instagram).
+ * plain link to that network's share window. Script adds "Copy link", opening
+ * on hover with a mouse, closing on Escape / outside click, and on phones the
+ * system share sheet (the only route to apps without a web share URL, such as
+ * Instagram).
  *
  * Styling: the defaults below have zero specificity, so any site rule on
  * `.seo-share`, `.seo-share__button`, `.seo-share__menu` or `.seo-share__item`
  * wins. Colours inherit from the page; `--share-border`, `--share-radius`,
- * `--share-menu-bg` and `--share-menu-color` adjust the rest.
+ * `--share-menu-bg`, `--share-menu-color` and `--share-gap` adjust the rest.
  */
 import { shareLinks, type ShareOptions } from "../lib/share";
 
-interface Props extends ShareOptions {
+interface Props extends Omit<ShareOptions, "position"> {
+  /** Which side of the content it sits on; sets the margin. Default "bottom". */
+  placement?: "top" | "bottom";
   /** Absolute canonical URL of the page. */
   url: string;
   /** Page title, used as the post text and the email subject. */
   title: string;
 }
 
-const { url, title, networks, label = "Share", copiedLabel = "Link copied" } = Astro.props;
+const { url, title, networks, label = "Share", copiedLabel = "Link copied", placement = "bottom" } = Astro.props;
 const links = shareLinks(url, title, networks);
 ---
 
 {links.length > 0 && (
-  <div class="seo-share" data-share data-share-url={url} data-share-title={title}>
+  <div class:list={["seo-share", `seo-share--${placement}`]} data-share={placement} data-share-url={url} data-share-title={title}>
     <details class="seo-share__details">
       <summary class="seo-share__button" aria-label={`${label} this article`}>
         <svg class="seo-share__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -69,7 +72,12 @@ const links = shareLinks(url, title, networks);
     display: flex;
     align-items: center;
     gap: 0.75rem;
+  }
+  :where(.seo-share--bottom) {
     margin-top: var(--share-gap, 2.5rem);
+  }
+  :where(.seo-share--top) {
+    margin-bottom: var(--share-gap, 2.5rem);
   }
   :where(.seo-share__details) {
     position: relative;
@@ -112,6 +120,15 @@ const links = shareLinks(url, title, networks);
     color: var(--share-menu-color, CanvasText);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
   }
+  /* Covers the gap under the button, so the pointer never leaves the menu on the way down. */
+  :where(.seo-share__menu)::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -0.6rem;
+    height: 0.6rem;
+  }
   :where(.seo-share__menu) > :where(li) {
     margin: 0;
     padding: 0;
@@ -149,15 +166,23 @@ const links = shareLinks(url, title, networks);
     if (window.__seoShare) return;
     window.__seoShare = true;
 
-    var roots = document.querySelectorAll("[data-share]");
-    for (var i = 0; i < roots.length; i++) {
-      var copy = roots[i].querySelector('[data-share-network="copy"]');
-      if (copy) copy.hidden = false;
+    // "Copy link" needs script, so it ships hidden and is shown here.
+    function showCopy(scope) {
+      var buttons = scope.querySelectorAll('[data-share-network="copy"]');
+      for (var i = 0; i < buttons.length; i++) buttons[i].hidden = false;
     }
+    showCopy(document);
+    document.addEventListener("DOMContentLoaded", function () {
+      showCopy(document);
+    });
 
     function closeAll(except) {
       var open = document.querySelectorAll("[data-share] details[open]");
-      for (var j = 0; j < open.length; j++) if (open[j] !== except) open[j].open = false;
+      for (var j = 0; j < open.length; j++) {
+        if (open[j] === except) continue;
+        open[j].open = false;
+        open[j].removeAttribute("data-share-hover");
+      }
     }
 
     function say(root, text) {
@@ -195,11 +220,63 @@ const links = shareLinks(url, title, networks);
       typeof window.matchMedia === "function" &&
       window.matchMedia("(pointer: coarse)").matches;
 
+    // Mouse: the menu opens on hover and closes shortly after the pointer
+    // leaves. A menu opened by hover carries data-share-hover; a click on the
+    // button then keeps it open instead of toggling it shut.
+    var HOVER_CLOSE_MS = 250;
+    var closeTimers = typeof WeakMap === "function" ? new WeakMap() : null;
+
+    function cancelClose(details) {
+      if (!closeTimers) return;
+      var timer = closeTimers.get(details);
+      if (timer) clearTimeout(timer);
+      closeTimers.delete(details);
+    }
+
+    function hoverTarget(event) {
+      if (event.pointerType !== "mouse" || !closeTimers) return null;
+      var target = event.target;
+      if (!target || !target.closest) return null;
+      var details = target.closest("[data-share] details");
+      if (!details) return null;
+      var other = event.relatedTarget;
+      // Moving between the button and the menu is not entering or leaving.
+      if (other && details.contains(other)) return null;
+      return details;
+    }
+
+    document.addEventListener("pointerover", function (event) {
+      var details = hoverTarget(event);
+      if (!details) return;
+      cancelClose(details);
+      if (details.open) return;
+      closeAll(details);
+      showCopy(details);
+      details.setAttribute("data-share-hover", "");
+      details.open = true;
+    });
+
+    document.addEventListener("pointerout", function (event) {
+      var details = hoverTarget(event);
+      if (!details || !details.hasAttribute("data-share-hover")) return;
+      cancelClose(details);
+      closeTimers.set(
+        details,
+        setTimeout(function () {
+          closeTimers.delete(details);
+          if (!details.hasAttribute("data-share-hover")) return;
+          details.removeAttribute("data-share-hover");
+          details.open = false;
+        }, HOVER_CLOSE_MS),
+      );
+    });
+
     document.addEventListener("click", function (event) {
       var target = event.target;
       if (!target || !target.closest) return;
       var root = target.closest("[data-share]");
-      if (!root) {
+      // The wrapper spans the column; only the button and the menu count as inside.
+      if (!root || !target.closest("details")) {
         closeAll(null);
         return;
       }
@@ -209,9 +286,16 @@ const links = shareLinks(url, title, networks);
 
       if (target.closest("summary")) {
         closeAll(details);
-        var copyItem = root.querySelector('[data-share-network="copy"]');
-        if (copyItem) copyItem.hidden = false;
-        if (useSheet && details && !details.open) {
+        showCopy(root);
+        if (!details) return;
+        cancelClose(details);
+        if (details.hasAttribute("data-share-hover")) {
+          // Already open from hover: the click pins it open.
+          details.removeAttribute("data-share-hover");
+          if (details.open) event.preventDefault();
+          return;
+        }
+        if (useSheet && !details.open) {
           event.preventDefault();
           navigator.share({ title: title, url: url }).catch(function (error) {
             // Dismissed by the reader: nothing to do. Anything else: fall back to the menu.
@@ -233,13 +317,19 @@ const links = shareLinks(url, title, networks);
           },
         );
       }
-      if (details) details.open = false;
+      if (details) {
+        cancelClose(details);
+        details.removeAttribute("data-share-hover");
+        details.open = false;
+      }
     });
 
     document.addEventListener("keydown", function (event) {
       if (event.key !== "Escape") return;
       var open = document.querySelector("[data-share] details[open]");
       if (!open) return;
+      cancelClose(open);
+      open.removeAttribute("data-share-hover");
       open.open = false;
       var summary = open.querySelector("summary");
       if (summary) summary.focus();

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.11.0 — 2026-12-03
+
+Sites adopt it with the version bump alone. Built against heyrupert.com and
+No Black Swan: both build and pass the audit unchanged.
+
+### Added
+- **A second share menu at the top of the article**, between the header and
+  the body (before the table of contents). `ArticleLayout` now renders two by
+  default, top and bottom. `share={{ position: "top" | "bottom" | "both" }}`
+  sets it; default "both".
+- **The menu opens on hover** with a mouse and closes shortly after the pointer
+  leaves. A click on the button while it is open from hover keeps it open, as
+  before, until a click outside or Escape. Touch and keyboard are unchanged:
+  phones still get the system share sheet, Enter and Space toggle the menu.
+- **Audit: `shareMenus`** (default 2). The number of share menus every article
+  page must have; `shareMenu` reports a page with fewer and now checks every
+  menu on the page. A site that sets the position to "top" or "bottom" sets
+  `shareMenus: 1`.
+- Export: type `SharePosition`. `ShareMenu.astro` takes `placement`
+  ("top" | "bottom") for its margin and reports it in `data-share`.
+
 ## 1.10.0 — 2026-12-03
 
 Sites adopt it with the version bump alone (TNV "Core Version"): every article,
