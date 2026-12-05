@@ -30,6 +30,7 @@ export { openLinksInNewTab } from "./lib/link-targets";
 export { resolveH1, deriveH1, sameHeading, normalizeHeading, H1_MIN_LENGTH } from "./lib/h1";
 export type { H1Source } from "./lib/h1";
 export { rehypeKeyTakeaways } from "./lib/key-takeaways";
+export { rehypeShortAnswer } from "./lib/short-answer";
 export { remarkPreserveWts, rehypeEmitWtsComments, WTS_START, WTS_END } from "./lib/wts-comments";
 export { articleSchema, articleBaseSchema, withResolvedH1, teamSchema, serviceSchema, isoDate } from "./schemas";
 export {
