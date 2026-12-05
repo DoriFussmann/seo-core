@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.12.0 — 2026-12-05
+
+A site adopts it in two steps: add `rehypeShortAnswer` to `rehypePlugins` in
+`astro.config.mjs`, and style `.short-answer` in its own stylesheet. Without
+those the version bump changes nothing.
+
+### Added
+- **`rehypeShortAnswer`: "The Short Answer" as a card.** Wraps the
+  "## The Short Answer" heading and the paragraph under it in
+  `<aside class="short-answer">`, the way `rehypeKeyTakeaways` wraps Key
+  Takeaways, so a site can give the two the same look. Only the heading and its
+  first paragraph go in the card: a table, list or cards that follow stay in the
+  article flow, and a disclosure line before the heading stays above the card.
+  A heading with no paragraph directly under it is left as it is. The article
+  text does not change.
+
 ## 1.11.1 — 2026-12-03
 
 Use this instead of 1.10.0 and 1.11.0 on every site.
